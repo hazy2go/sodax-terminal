@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   useSodaxContext,
   useLeverageYieldEffectiveApr,
@@ -15,7 +15,9 @@ import {
   vaultAssetSymbol,
 } from '@/lib/leverage';
 import { InstrumentHeader, Note, Readout } from '@/components/instrument';
+import { LeverageDepositSheet } from './LeverageDepositSheet';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 
 /**
@@ -25,7 +27,13 @@ import { Skeleton } from '@/components/ui/skeleton';
  * rate — and the whole positive result comes from the LSD's staking yield. A lone
  * "8.00%" would read as coming from nowhere.
  */
-function VaultCard({ vault }: { vault: LeverageYieldVault }) {
+function VaultCard({
+  vault,
+  onDeposit,
+}: {
+  vault: LeverageYieldVault;
+  onDeposit: () => void;
+}) {
   const { data: apr, isLoading, isError } = useLeverageYieldEffectiveApr({
     params: { vault: vault.vault },
   });
@@ -80,6 +88,15 @@ function VaultCard({ vault }: { vault: LeverageYieldVault }) {
           />
         </dl>
       )}
+
+      <Button
+        size="sm"
+        variant="outline"
+        className="label-micro mt-2.5 h-6 w-full px-2"
+        onClick={onDeposit}
+      >
+        Deposit
+      </Button>
     </div>
   );
 }
@@ -90,6 +107,8 @@ export function LeverageVaults() {
     () => sodax.leverageYield.listVaults(),
     [sodax],
   );
+
+  const [depositing, setDepositing] = useState<LeverageYieldVault | null>(null);
 
   if (!vaults.length) return null;
 
@@ -102,7 +121,7 @@ export function LeverageVaults() {
       </InstrumentHeader>
       <div className="flex flex-col gap-2 p-3.5">
         {vaults.map(v => (
-          <VaultCard key={v.vault} vault={v} />
+          <VaultCard key={v.vault} vault={v} onDeposit={() => setDepositing(v)} />
         ))}
         <Note>
           Leverage vaults hold borrowed debt and can be liquidated. The effective rate
@@ -110,6 +129,13 @@ export function LeverageVaults() {
           The staking yield is an external estimate, not a protocol guarantee.
         </Note>
       </div>
+
+      {depositing && (
+        <LeverageDepositSheet
+          vault={depositing}
+          onClose={() => setDepositing(null)}
+        />
+      )}
     </>
   );
 }

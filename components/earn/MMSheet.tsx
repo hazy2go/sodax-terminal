@@ -167,7 +167,12 @@ export function MMSheet({
               onValueChange={v => setChainKey(v as SpokeChainKey)}
             >
               <SelectTrigger className="w-full">
-                <SelectValue placeholder="Select a chain" />
+                <SelectValue placeholder="Select a chain">
+                  {(v: string | null) => {
+                    const c = chainOptions.find(o => o.chainKey === v);
+                    return c ? `${chainName(c.chainKey)} · ${c.token.symbol}` : 'Select a chain';
+                  }}
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 {chainOptions.map(c => (
