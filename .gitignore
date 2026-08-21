@@ -45,3 +45,4 @@ next-env.d.ts
 .impeccable/shots/
 .impeccable/reference/
 .impeccable/questions/
+scripts/phase0.mjs
