@@ -4,7 +4,7 @@
  *   POST quote                 exact_input only, partner fee added by our proxy
  *   POST allowance/check       EVM/Stellar allowance + both release recipients
  *   POST approve               { tx, resetTx? } when the allowance is short
- *   POST intents | limit-orders | leverage-yield intents/deposit   { tx, intent, relayData }
+ *   POST intents | limit-orders | leverage-yield intents/deposit | intents/withdraw   { tx, intent, relayData }
  *   the wallet signs and broadcasts tx on the source network
  *   POST submit-tx             hand the tx hash to the backend (idempotent)
  *   GET  submit-tx/status      poll until solved | failed
@@ -16,7 +16,7 @@ import { api, apiRetry, unwrap } from './api';
 import { signAndBroadcast, walletErrorMessage } from './signer';
 import type { ApiIntent, BuiltTx, ChainFamily, CreatedIntent } from './types';
 
-export type IntentKind = 'swap' | 'limit' | 'vault';
+export type IntentKind = 'swap' | 'limit' | 'vault' | 'vaultWithdraw';
 
 export type Phase =
   | 'checking'
@@ -108,6 +108,19 @@ export async function quoteVault(body: { vault: string; tokenSrc: string; tokenS
   return BigInt(res.quotedAmount);
 }
 
+/** Vault shares (18 decimals) to any token on any network. Withdraw quotes carry no partner fee. */
+export async function quoteVaultWithdraw(
+  body: { vault: string; srcChainKey: string; tokenDst: string; tokenDstChainKey: string; amount: string },
+  signal?: AbortSignal,
+) {
+  const res = await api<{ quotedAmount: string }>('leverage-yield/quote/withdraw', {
+    method: 'POST',
+    body: { ...body, quoteType: 'exact_input' },
+    signal,
+  });
+  return BigInt(res.quotedAmount);
+}
+
 export function humanQuoteError(e: unknown): string {
   const m = e instanceof Error ? e.message : '';
   if (/liquidity|no route|NO_ROUTE|not.*fill/i.test(m)) return 'No solver liquidity for this route right now.';
@@ -135,17 +148,22 @@ export type ExecuteArgs = {
   signal?: AbortSignal;
 };
 
-const ROUTES: Record<IntentKind, { prefix: string; build: string }> = {
-  swap: { prefix: 'swaps', build: 'swaps/intents' },
-  limit: { prefix: 'swaps', build: 'swaps/limit-orders' },
-  vault: { prefix: 'leverage-yield', build: 'leverage-yield/intents/deposit' },
+const ROUTES: Record<IntentKind, { prefix: string; build: string; allowance: boolean; operation?: 'deposit' | 'withdraw' }> = {
+  swap: { prefix: 'swaps', build: 'swaps/intents', allowance: true },
+  limit: { prefix: 'swaps', build: 'swaps/limit-orders', allowance: true },
+  vault: { prefix: 'leverage-yield', build: 'leverage-yield/intents/deposit', allowance: true, operation: 'deposit' },
+  // Withdraw spends vault shares already on the hub: nothing to approve on the spoke.
+  vaultWithdraw: { prefix: 'leverage-yield', build: 'leverage-yield/intents/withdraw', allowance: false, operation: 'withdraw' },
 };
+
+const prefixOf = (k: IntentKind) => ROUTES[k].prefix;
+const operationOf = (k: IntentKind) => (ROUTES[k].operation ? { operation: ROUTES[k].operation } : {});
 
 export async function executeIntent(a: ExecuteArgs): Promise<{ ok: true; order: TrackedOrder } | { ok: false; error: string }> {
   const r = ROUTES[a.kind];
 
   // 1. Allowance (and, for swaps, recipient readiness: trustlines and the like).
-  try {
+  if (r.allowance) try {
     a.onPhase('checking');
     const check = await api<{ valid: boolean; reason?: string; message?: string }>(`${r.prefix}/allowance/check`, {
       method: 'POST',
@@ -209,7 +227,7 @@ export async function executeIntent(a: ExecuteArgs): Promise<{ ok: true; order: 
         walletAddress: a.srcAddress, // the source signer
         intent: created.intent,
         relayData: created.relayData.payload, // the hex string, not the object
-        ...(a.kind === 'vault' ? { operation: 'deposit' } : {}),
+        ...operationOf(a.kind),
       },
     });
   } catch (e) {
@@ -226,7 +244,7 @@ export async function executeIntent(a: ExecuteArgs): Promise<{ ok: true; order: 
 
 /** One status read. Limit orders sit `solved`-less while resting, so "posted" reads as open. */
 export async function pollOrder(o: TrackedOrder): Promise<TrackedOrder> {
-  const prefix = o.kind === 'vault' ? 'leverage-yield' : 'swaps';
+  const prefix = prefixOf(o.kind);
   const raw = await api<unknown>(`${prefix}/submit-tx/status`, { search: { txHash: o.id, srcChainKey: o.srcChainKey } });
   const row = unwrap<{
     status: string;
@@ -245,7 +263,7 @@ export async function pollOrder(o: TrackedOrder): Promise<TrackedOrder> {
 
 /** Re-sends a stored submit-tx (safe: idempotent) for orders that never reached the backend. */
 export async function resubmit(o: TrackedOrder) {
-  const prefix = o.kind === 'vault' ? 'leverage-yield' : 'swaps';
+  const prefix = prefixOf(o.kind);
   await apiRetry(`${prefix}/submit-tx`, {
     method: 'POST',
     body: {
@@ -254,7 +272,7 @@ export async function resubmit(o: TrackedOrder) {
       walletAddress: o.walletAddress,
       intent: o.intent,
       relayData: o.relayData,
-      ...(o.kind === 'vault' ? { operation: 'deposit' } : {}),
+      ...operationOf(o.kind),
     },
   });
 }

@@ -11,7 +11,7 @@ chain it trades on, Leverage Yield vaults, the SODAX money market and SODA staki
 | Section | What it does |
 |---|---|
 | **Trade** | Oracle candles, market and limit ticket with a live route diagram, the stock board (every `isRwa` token, grouped by name, one chip per chain) |
-| **Earn** | Leverage Yield vaults (quote, approve, deposit, all over HTTP), money-market reserves with supply / withdraw / borrow / repay, SODA staking |
+| **Earn** | Leverage Yield vaults (deposit and withdraw to any token on any network, share balance and max withdraw, all over HTTP), money-market reserves with supply / withdraw / borrow / repay, SODA staking |
 | **Portfolio** | Per network: wallet balances, money-market position, intent history with cancel, orders sent from this browser |
 | **Markets** | Supplied and borrowed totals, the open order book by route, solver fills, reserves |
 
@@ -19,7 +19,7 @@ chain it trades on, Leverage Yield vaults, the SODAX money market and SODA staki
 
 - `app/api/sodax/[...path]/route.ts` is an allowlisted, rate-limited proxy. It adds `x-api-key`
   from `SODAX_API_KEY` server-side and injects the partner fee into every pricing and build call.
-- Swaps, limit orders, cancels, status, and leverage-vault deposits use `/v1/swaps/*` and
+- Swaps, limit orders, cancels, status, and leverage-vault deposits and withdrawals use `/v1/swaps/*` and
   `/v1/leverage-yield/*`. Reads use `/v1/be/*` (config, reserves, positions, order book, oracle).
 - The wallet signs exactly what the API built (`lib/signer.ts`), then `submit-tx` hands the hash back.
 - `@sodax/sdk@2.4.0` is used only for money-market writes, SODA staking, and hub-wallet derivation

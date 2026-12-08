@@ -22,7 +22,7 @@ description: "I rebuilt SODAX Terminal on the SODAX HTTP API and wallet-sdk-reac
 [SODAX Terminal](https://sodax-terminal.vercel.app) is where I trade across SODAX. The landing page shows live figures; the terminal itself lives at [/app](https://sodax-terminal.vercel.app/app) and has four desks:
 
 - **Trade**: oracle candles on the left, an order ticket on the right. Market or limit, any token on any network to any other. Under the chart sits the stock board: every tokenized stock the API serves, one row per name, one chip per chain it trades on.
-- **Earn**: Leverage Yield vaults (looped weETH, wstETH, JitoSOL and sUSDS in one deposit), the money market with supply, withdraw, borrow and repay, and SODA staking.
+- **Earn**: Leverage Yield vaults (looped weETH, wstETH, JitoSOL and sUSDS). You can deposit from any token on any network, and withdraw back out to any token on any network, with your share balance and max withdraw shown live. Also the money market with supply, withdraw, borrow and repay, and SODA staking.
 - **Portfolio**: per network, your wallet balances, your money-market position, every intent you have sent with a cancel button on the open ones, and the orders this browser is still tracking.
 - **Markets**: supplied and borrowed totals, the open order book grouped by route, solver fills and reserve rates.
 
@@ -100,16 +100,18 @@ export function groupStocks(reg: RegistryIndex | undefined): StockGroup[] {
 
 When SODAX lists a new stock or a new network, it appears on the next revalidation without a deploy.
 
-### 3. Swaps, limit orders and vault deposits share one machine
+### 3. Swaps, limit orders and vault deposits and withdrawals share one machine
 
-Every write follows the same five steps over HTTP: check allowance, approve if short, build, sign on the source chain, hand the hash back with `submit-tx`. Only the build endpoint changes:
+Every write follows the same five steps over HTTP: check allowance, approve if short, build, sign on the source chain, hand the hash back with `submit-tx`. Only the build endpoint changes, and a vault withdraw skips the allowance step because the shares it spends are already on the hub:
 
 ```ts
 // lib/intents.ts
-const ROUTES: Record<IntentKind, { prefix: string; build: string }> = {
-  swap: { prefix: 'swaps', build: 'swaps/intents' },
-  limit: { prefix: 'swaps', build: 'swaps/limit-orders' },
-  vault: { prefix: 'leverage-yield', build: 'leverage-yield/intents/deposit' },
+const ROUTES: Record<IntentKind, { prefix: string; build: string; allowance: boolean; operation?: 'deposit' | 'withdraw' }> = {
+  swap: { prefix: 'swaps', build: 'swaps/intents', allowance: true },
+  limit: { prefix: 'swaps', build: 'swaps/limit-orders', allowance: true },
+  vault: { prefix: 'leverage-yield', build: 'leverage-yield/intents/deposit', allowance: true, operation: 'deposit' },
+  // Withdraw spends vault shares already on the hub: nothing to approve on the spoke.
+  vaultWithdraw: { prefix: 'leverage-yield', build: 'leverage-yield/intents/withdraw', allowance: false, operation: 'withdraw' },
 };
 ```
 
@@ -185,6 +187,7 @@ Money-market writes and SODA staking have no HTTP endpoints yet, so those use `@
 - In `submit-tx`, `relayData` is the `payload` string, and `walletAddress` is the source signer, not the recipient.
 - Set the partner fee per request, and set it on quote and build together, or the two will disagree.
 - Intents and the order book use relay chain ids. Map them with `/be/config/relay/chain-id-map` rather than a table.
+- Leverage Yield shares live in the hub wallet of the network you deposited from. Read them with `/leverage-yield/share-balance` and `/max-withdraw` using that hub wallet as `owner`, and exit with `/quote/withdraw` then `/intents/withdraw`. Withdraws take no partner fee.
 - Price money-market reserves by reserve address against `/be/oracle/latest`. Matching by symbol misprices reserves that share a ticker.
 - Keep a `?showcase=1` mode. Mine runs the ticket's phases on a timer and shows sample positions, so I can record demos without signing anything.
 

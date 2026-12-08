@@ -14,7 +14,7 @@ export const useShowcase = () => useContext(ShowcaseContext);
 export const SHOWCASE_ADDRESS = '0x5ODAX000000000000000000000000000000Te12';
 
 export async function simulatePhases(
-  kind: 'swap' | 'limit' | 'vault',
+  kind: 'swap' | 'limit' | 'vault' | 'vaultWithdraw',
   onPhase: (p: Phase) => void,
 ): Promise<void> {
   const seq: [Phase, number][] = [

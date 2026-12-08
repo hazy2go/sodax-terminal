@@ -27,7 +27,7 @@ const GET_RULES: RegExp[] = [
   new RegExp(`^be/intent/user/${HEX40}$`),
   new RegExp(`^be/intent/(tx/)?${HEX64}$`),
   /^be\/oracle\/(candles|latest|latest\/meta|markets)$/,
-  /^leverage-yield\/(vaults|apr\/effective|total-assets|share-balance|position|deadline|submit-tx\/status)$/,
+  /^leverage-yield\/(vaults|apr\/effective|total-assets|share-balance|max-withdraw|preview\/(withdraw|redeem)|position|deadline|submit-tx\/status)$/,
 ];
 
 const POST_RULES = new Set([
@@ -43,11 +43,13 @@ const POST_RULES = new Set([
   'leverage-yield/allowance/check',
   'leverage-yield/approve',
   'leverage-yield/intents/deposit',
+  'leverage-yield/quote/withdraw',
+  'leverage-yield/intents/withdraw',
   'leverage-yield/submit-tx',
   'leverage-yield/intents/cancel',
 ]);
 
-/** Bodies that price or build a trade carry the partner fee, so the quote and the intent agree. */
+/** Bodies that price or build a trade carry the partner fee, so the quote and the intent agree. Vault withdraws take none. */
 const FEE_BEARING = new Set([
   'swaps/quote',
   'swaps/allowance/check',
@@ -105,7 +107,7 @@ async function forward(req: Request, segments: string[], method: 'GET' | 'POST')
       method,
       body,
       search: url.search,
-      timeoutMs: path === 'leverage-yield/intents/deposit' || path === 'swaps/intents' ? 45_000 : 30_000,
+      timeoutMs: /intents\/(deposit|withdraw)$|^swaps\/intents$/.test(path) ? 45_000 : 30_000,
     });
     const ttl = method === 'GET' && status === 200 ? CACHE_S.find(([r]) => r.test(path))?.[1] : undefined;
     return NextResponse.json(out, {

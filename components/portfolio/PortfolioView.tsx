@@ -395,7 +395,7 @@ function LocalOrders({ registry, orders: given }: { registry: RegistryIndex; ord
       <ul className="divide-y divide-z2">
         {orders.map(o => (
           <li key={o.id} className={cn('flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 text-[12px]', o.phase === 'cancelled' && 'text-z7')}>
-            <span className="w-14 text-[11px] text-z8">{o.kind === 'limit' ? 'Limit' : o.kind === 'vault' ? 'Vault' : 'Market'}</span>
+            <span className="w-14 text-[11px] text-z8">{o.kind === 'limit' ? 'Limit' : o.kind === 'vault' ? 'Vault in' : o.kind === 'vaultWithdraw' ? 'Vault out' : 'Market'}</span>
             <span className={cn('min-w-[140px] flex-1 font-medium text-z10', o.phase === 'cancelled' && 'text-z7 line-through decoration-z6')}>{o.pair}</span>
             <span className="num text-z9">{o.amountIn}</span>
             <span className="num text-z8">min {o.minOut}</span>
