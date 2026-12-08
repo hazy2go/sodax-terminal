@@ -1,66 +1,38 @@
 # SODAX Terminal
 
-A professional cross-chain DeFi terminal — swaps, tokenized stocks, cross-chain limit
-orders, lending, staking, and a live portfolio — built entirely on the [SODAX SDK](https://sodax.com).
+Every chain. Every stock. One terminal. A cross-chain trading terminal on the SODAX HTTP API:
+market and limit orders between every network the API lists, every tokenized stock on every
+chain it trades on, Leverage Yield vaults, the SODAX money market and SODA staking.
 
-**Live:** https://sodax-terminal.vercel.app
+**Live:** https://sodax-terminal.vercel.app · the terminal itself is at `/app`.
 
-Built in a single session with an AI agent and the SODAX Builder SDK, to show how much
-real DeFi product surface one SDK covers. Think of it as the DeFi section that could live
-inside any neobanking app.
+## Sections
 
-## Tabs
+| Section | What it does |
+|---|---|
+| **Trade** | Oracle candles, market and limit ticket with a live route diagram, the stock board (every `isRwa` token, grouped by name, one chip per chain) |
+| **Earn** | Leverage Yield vaults (quote, approve, deposit, all over HTTP), money-market reserves with supply / withdraw / borrow / repay, SODA staking |
+| **Portfolio** | Per network: wallet balances, money-market position, intent history with cancel, orders sent from this browser |
+| **Markets** | Supplied and borrowed totals, the open order book by route, solver fills, reserves |
 
-| Tab | What it does |
-|-----|--------------|
-| **Analytics** | Live protocol data with no wallet: TVL, 27 lending markets w/ live rates, open intent orderbook |
-| **Trade** | Cross-chain swaps (live 3s quotes), tokenized stocks (xStocks), cross-chain limit orders |
-| **Earn** | Lending table ranked by yield, supply / borrow / withdraw / repay, SODA staking |
-| **Portfolio** | Cross-chain balances, lending position w/ health factor, open orders + cancel, history |
+## How it talks to SODAX
 
-## Stack
+- `app/api/sodax/[...path]/route.ts` is an allowlisted, rate-limited proxy. It adds `x-api-key`
+  from `SODAX_API_KEY` server-side and injects the partner fee into every pricing and build call.
+- Swaps, limit orders, cancels, status, and leverage-vault deposits use `/v1/swaps/*` and
+  `/v1/leverage-yield/*`. Reads use `/v1/be/*` (config, reserves, positions, order book, oracle).
+- The wallet signs exactly what the API built (`lib/signer.ts`), then `submit-tx` hands the hash back.
+- `@sodax/sdk@2.4.0` is used only for money-market writes, SODA staking, and hub-wallet derivation
+  (`lib/sdk.ts`), loaded on demand.
+- Wallets: `@sodax/wallet-sdk-react@2.4.0`, all fourteen chain families mounted.
 
-- **SODAX SDK** `@2.0.0-rc.21` — `@sodax/sdk`, `@sodax/dapp-kit` (React Query hooks),
-  `@sodax/wallet-sdk-react` (EVM + Solana)
-- Next.js 15 (App Router) · React 19 · TypeScript
-- wagmi / viem · TanStack Query
-- Custom CSS design system (OKLCH tokens, no component library)
-- Deploy: Vercel
+`?showcase=1` runs the ticket's phases on a timer and shows sample portfolio data. Nothing is signed.
 
-## Highlights
-
-- **Intent-based swaps** — one signature, solvers route it, live quotes every 3s
-- **xStocks** — swap any token into tokenized equities that settle on Solana
-- **Cross-chain limit orders** — set a price, the order rests with no expiry until it fills or you cancel
-- **Money market** — all reserves in one table, supply/borrow/withdraw/repay from whatever chain your funds are on
-- **Cross-chain portfolio** — balances, health factor, and open-order management in one place
-- **Builder monetization** — a partner fee on every swap, configured in one line
-
-Swaps are intent-based and routed by solvers.
-
-## Run locally
+## Develop
 
 ```bash
-npm install                    # .npmrc sets legacy-peer-deps=true
-cp .env.example .env.local     # then fill in the values below
-npm run dev                    # http://localhost:3000
+cp .env.example .env.local   # add SODAX_API_KEY
+npm install
+npm run dev                  # http://localhost:3304
+npm run typecheck && npm run build
 ```
-
-### Environment variables
-
-| Variable | Purpose |
-|----------|---------|
-| `NEXT_PUBLIC_PARTNER_SONIC_ADDRESS` | Address that receives the partner fee on swaps |
-| `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` | WalletConnect project id (optional) |
-
-## Roadmap
-
-- Live intent status tracking (watch a swap settle in real time)
-- Bridge tab, DEX / liquidity pools, leverage-yield vaults (all supported by the SDK)
-- More chains: Sui, Bitcoin, Stellar, Injective, NEAR, Stacks
-- Mobile layout pass, onboarding + empty states
-
-## Notes
-
-Built with [Claude Code](https://claude.com/claude-code). The SODAX SDK ships AI-readable
-doc-skills, so the agent could read the SDK's own documentation while building.

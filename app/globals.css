@@ -4,13 +4,16 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+  SODAX Terminal: a Swiss-school financial report that trades.
+  Press-black ground, warm graphite steps, paper-white ink, one cherry accent.
+  Neutrals come only from the eleven-step ramp below.
+*/
 @theme inline {
-  /* Literal family names — @theme inline resolves at parse time, so a
-     var() pointing at a Next-injected runtime variable resolves to nothing. */
   --font-sans: "Geist", "Geist Fallback", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Geist Mono", "Geist Mono Fallback", ui-monospace, monospace;
-  --font-display: "Archivo", "Archivo Fallback", ui-sans-serif, sans-serif;
-  --font-heading: "Archivo", "Archivo Fallback", ui-sans-serif, sans-serif;
+  --font-display: "Geist", "Geist Fallback", ui-sans-serif, sans-serif;
+  --font-heading: "Geist", "Geist Fallback", ui-sans-serif, sans-serif;
 
   --color-ring: var(--ring);
   --color-input: var(--input);
@@ -31,121 +34,153 @@
   --color-foreground: var(--foreground);
   --color-background: var(--background);
 
-  /* Event Display signal set — the marks that carry data */
-  --color-track: var(--track);
-  --color-flow: var(--flow);
-  --color-energy: var(--energy);
-  --color-viable: var(--viable);
-  --color-hairline: var(--hairline);
-  --color-grid: var(--grid);
+  --color-z0: var(--z0);
+  --color-z1: var(--z1);
+  --color-z2: var(--z2);
+  --color-z3: var(--z3);
+  --color-z4: var(--z4);
+  --color-z5: var(--z5);
+  --color-z6: var(--z6);
+  --color-z7: var(--z7);
+  --color-z8: var(--z8);
+  --color-z9: var(--z9);
+  --color-z10: var(--z10);
+  --color-cherry: var(--cherry);
+  --color-cherry-ink: var(--cherry-ink);
+  --color-up: var(--up);
+  --color-down: var(--down);
+  --color-caution: var(--caution);
+  --color-hair: var(--hair);
 
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-sm: 2px;
+  --radius-md: 2px;
+  --radius-lg: 3px;
+  --radius-xl: 4px;
 }
 
-/*
-  Dark only, forced by the use scene: a trader on a laptop in a dark room.
-  The palette is the built Event Display world, mapped onto shadcn's tokens
-  so every primitive inherits it without per-component overrides.
-*/
 :root {
-  --radius: 0.125rem;
+  color-scheme: dark;
+  --radius: 2px;
 
-  --background: #0b0f14;
-  --foreground: #e6ecf3;
+  /* Eleven-step warm ramp: the only neutrals in the product. */
+  --z0: #0b0b0a;
+  --z1: #111110;
+  --z2: #171715;
+  --z3: #1e1e1c;
+  --z4: #282825;
+  --z5: #383833;
+  --z6: #55534c;
+  --z7: #7d7a71;
+  --z8: #a6a399;
+  --z9: #d2cfc5;
+  --z10: #f3f1ea;
 
-  --card: #070a0e;
-  --card-foreground: #e6ecf3;
-  --popover: #070a0e;
-  --popover-foreground: #e6ecf3;
+  --cherry: oklch(0.66 0.2 355);
+  --cherry-ink: oklch(0.76 0.15 355);
+  --up: oklch(0.8 0.15 162);
+  --down: oklch(0.7 0.18 35);
+  --caution: oklch(0.84 0.14 85);
+  --hair: var(--z4);
 
-  --primary: #ffd23a;
-  --primary-foreground: #0b0f14;
-
-  --secondary: #16202b;
-  --secondary-foreground: #e6ecf3;
-
-  --muted: #16202b;
-  --muted-foreground: #93a1b3;
-
-  --accent: #1e2b39;
-  --accent-foreground: #e6ecf3;
-
-  --destructive: #ff4d4d;
-
-  --border: #1c2836;
-  --input: #2c4056;
-  --ring: #3a5a7a;
-
-  /* signal set */
-  --track: #ffd23a;
-  --flow: #35d0ff;
-  --energy: #ff4d4d;
-  --viable: #4ade80;
-  --hairline: #1c2836;
-  --grid: #3a5a7a;
+  --background: var(--z0);
+  --foreground: var(--z10);
+  --card: var(--z1);
+  --card-foreground: var(--z10);
+  --popover: var(--z2);
+  --popover-foreground: var(--z10);
+  --primary: var(--cherry);
+  --primary-foreground: #fff;
+  --secondary: var(--z3);
+  --secondary-foreground: var(--z10);
+  --muted: var(--z3);
+  --muted-foreground: var(--z8);
+  --accent: var(--z3);
+  --accent-foreground: var(--z10);
+  --destructive: var(--down);
+  --border: var(--z4);
+  --input: var(--z5);
+  --ring: var(--z7);
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring/60;
   }
-
-  html,
-  body {
-    height: 100%;
+  html {
+    background: var(--z0);
   }
-
   body {
     @apply bg-background text-foreground;
-    font-feature-settings: normal;
+    font-size: 13px;
+    line-height: 1.45;
     -webkit-font-smoothing: antialiased;
-    overflow: hidden;
+    font-feature-settings: "ss01" 1;
   }
-
-  /* Every figure in the product is tabular. */
-  .fig {
+  ::selection {
+    background: color-mix(in oklch, var(--cherry) 45%, transparent);
+    color: var(--z10);
+  }
+  input,
+  textarea {
+    caret-color: var(--cherry);
+  }
+  :focus-visible {
+    outline: 1px solid var(--z9);
+    outline-offset: 2px;
+  }
+  a {
+    text-underline-offset: 3px;
+  }
+  .num {
     font-family: var(--font-mono);
-    font-variant-numeric: tabular-nums;
+    font-variant-numeric: tabular-nums slashed-zero;
     font-feature-settings: "tnum" 1, "zero" 1;
+  }
+  .fig {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
   }
 }
 
 @layer components {
-  /* Micro-label: measurement register, used for column heads and field labels. */
-  .label-micro {
-    @apply font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground;
+  /* Field and column labels: plain small sans, not tracked mono. */
+  .label {
+    @apply text-[11px] font-medium text-z8;
   }
-
-  .wordmark {
-    font-family: var(--font-display);
-    font-variation-settings: "wdth" 112;
-    @apply text-[15px] font-semibold tracking-[0.14em];
+  .h-display {
+    font-weight: 600;
+    letter-spacing: -0.035em;
+    line-height: 0.95;
   }
-
-  .panel-title {
-    font-family: var(--font-display);
-    font-variation-settings: "wdth" 106;
-    @apply text-[12px] font-semibold uppercase tracking-[0.13em];
+  .rule {
+    border-top: 1px solid var(--hair);
   }
 }
 
-/* Scrollbars, so a dense column doesn't ship the OS default. */
+/* Scrollbars belong to the palette too. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--z5) transparent;
+}
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
+::-webkit-scrollbar-thumb {
+  background: var(--z5);
+}
 ::-webkit-scrollbar-track {
   background: transparent;
 }
-::-webkit-scrollbar-thumb {
-  background: var(--accent);
+
+@keyframes flash-up {
+  from { color: var(--up); }
 }
-::-webkit-scrollbar-thumb:hover {
-  background: var(--input);
+@keyframes flash-down {
+  from { color: var(--down); }
 }
+.flash-up { animation: flash-up 900ms cubic-bezier(0.16, 1, 0.3, 1); }
+.flash-down { animation: flash-down 900ms cubic-bezier(0.16, 1, 0.3, 1); }
 
 @media (prefers-reduced-motion: reduce) {
   *,

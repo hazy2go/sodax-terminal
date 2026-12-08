@@ -1,152 +1,79 @@
 # Design
 
-Visual system for SODAX Terminal, recorded from the built world. Mode: **Operate**.
-Direction: **Event Display** (seed `8ff96446`). Lineage: collider detector event displays.
+Visual system for SODAX Terminal, recorded from the built world (December 2026 rebuild).
+Terminal mode: **Operate**. Landing (`/`) mode: **Persuade**.
+Direction: **Swiss annual report that trades** (seed `220cb6a5583c41af`). Replaces Event Display.
 
 ## Thesis
 
-The hub is the beamline. Sonic sits at the centre; every supported spoke chain is a
-concentric ring outward; every live intent is a track arcing from its source ring
-through the core to its destination. The product's architecture *is* the interface —
-which is why this refuses the two arrangements the category always ships: the
-stat-card dashboard and the centred swap card.
-
-## Theme
-
-Dark, forced by the use scene: a trader on a laptop in a dark room or office, several
-positions live, judging in seconds. Near-black vacuum ground with a faint radial well
-behind the detector. Depth comes from 1px hairlines and two surface steps — never from
-shadows, glass, or glow.
+International Typographic Style applied to a live cross-chain book: a press-black page,
+a strict grid, hairline rules, large tabular figures, one accent. It refuses the neon DeFi
+dashboard and the centred swap card. The product's real shape (source chain, Sonic hub,
+destination chain) is drawn once, in the ticket, and lights up when a quote lands.
 
 ## Colour
 
-| Token | Value | Role | Contrast on `--vacuum` |
-|---|---|---|---|
-| `--vacuum` | `#0b0f14` | app ground | — |
-| `--vacuum-deep` | `#070a0e` | strip, rail, instrument column, wells | — |
-| `--steel` | `#16202b` | row hover | — |
-| `--steel-raised` | `#1e2b39` | tooltips, scrollbar | — |
-| `--ring-dim` | `#2b405a` | detector ring strokes | 2.9:1 (graphic) |
-| `--ring` | `#3a5a7a` | focused borders, gauge fill | 2.7:1 (graphic) |
-| `--hairline` | `#1c2836` | 1px separators | — |
-| `--hairline-hi` | `#2c4056` | control borders | — |
-| `--ink` | `#e6ecf3` | body text | 16.2:1 |
-| `--text-steel` | `#a7b3c2` | secondary text | 9.0:1 |
-| `--faint` | `#748296` | micro-labels, muted figures | 4.9:1 |
-| `--track-yellow` | `#ffd23a` | primary action, tracks, core ring | 13.3:1 |
-| `--track-cyan` | `#35d0ff` | tracks, live badges | 10.6:1 |
-| `--energy` | `#ff4d4d` | calorimeter bars, errors, negative | 5.9:1 |
-| `--viable` | `#4ade80` | positive deltas, confirmations | 11.0:1 |
+Neutrals come only from an eleven-step warm ramp (`--z0` to `--z10`). Nothing else is grey.
 
-Strategy: **Restrained** — neutrals plus the signal set. Yellow is the only fill colour
-and covers well under 10% of any screen. Colour is never the sole carrier: deltas are
-signed, statuses are labelled, the utilisation gauge pairs its bar with the figure, and
-the health factor prints `No debt` rather than relying on a green chip.
+| Token | Value | Role |
+|---|---|---|
+| `--z0` | `#0b0b0a` | page ground |
+| `--z1` | `#111110` | dialogs, row hover |
+| `--z2` | `#171715` | inner wells, faint row rules |
+| `--z3` | `#1e1e1c` | segmented-control track, skeletons, bar tracks |
+| `--z4` | `#282825` | hairlines (`--hair`), chip borders |
+| `--z5` | `#383833` | input borders, scrollbars |
+| `--z6`..`--z7` | `#55534c`, `#7d7a71` | placeholder, disabled, tertiary text |
+| `--z8` | `#a6a399` | secondary text, labels (7.6:1 on z0) |
+| `--z9` | `#d2cfc5` | body figures |
+| `--z10` | `#f3f1ea` | paper-white ink |
+| `--cherry` | `oklch(0.66 0.2 355)` / `#ea5098` | the one accent: primary action, selected listing, lit route, composition-bar lead |
+| `--cherry-ink` | `oklch(0.76 0.15 355)` | accent as text on dark |
+| `--up` | `oklch(0.8 0.15 162)` | positive, filled, connected |
+| `--down` | `oklch(0.7 0.18 35)` | negative, failed, errors |
+| `--caution` | `oklch(0.84 0.14 85)` | stale oracle, showcase badge, frozen reserves, unwired families |
 
-## Typography
+One hue per state. Up and down are always signed with a real minus sign (U+2212).
 
-- **UI**: Geist Sans (`--font-ui`), 13px base.
-- **Data**: Geist Mono (`--font-data`) with `tabular-nums` — every figure in the product,
-  plus micro-labels and control text. Mono here is measurement, not costume.
-- **Display**: Archivo variable (`--font-head`), run wide (`wdth` 106–112) for the
-  wordmark, instrument titles, and the detector core. A real grotesk with a width axis
-  rather than a sci-fi face.
-- Micro-labels: 10px mono, uppercase, `0.1em` tracking, `--faint`.
+## Type
 
-Font variables are declared on `<html>`. Declaring them on `<body>` while composing them
-at `:root` silently invalidates the whole `font-family` and falls back to serif.
+- Geist for text and display. Display: weight 600, tracking -0.035em, line-height 0.95 (`.h-display`).
+- Geist with tabular figures (`.fig`) for large figures.
+- Geist Mono with `tnum` and slashed zero (`.num`) for table data, prices, amounts, addresses. Mono is for data only.
+- Labels (`.label`): 11px Geist medium in `--z8`. No tracked-caps eyebrows, no section numbers.
+- Body 13px in the terminal, 14 to 16px on the landing page.
 
-## Layout
+## Shape and depth
 
-A single full-height grid, no page scroll on desktop:
+2px radius everywhere (3px on dialogs). Depth is 1px hairlines and the ramp steps; no
+shadows, glass, glow or gradients. Sections are a 36px header on a hairline (`Section`).
 
-```
-strip strip strip     46px
-rail  event instr     1fr
-tape  tape  tape      30px
-      56px  1fr  404px
-```
+## Signature: the proportional figure
 
-- **Strip** — wordmark, five live protocol stats, wallet chips.
-- **Rail** — four instruments as authored ring glyphs; active marked by a 2px yellow bar,
-  never a filled pill. Labels appear on hover and to screen readers.
-- **Event** — the detector, always live, never replaced by the instrument.
-- **Instrument** — the working surface: form, tables, actions. Scrolls independently.
-- **Tape** — the live open-intent crawl.
-
-Below 940px the grid folds to rail + single column with the detector as a 42vh band.
-Below 700px controls shrink below their label min-content; below 520px the strip stats
-drop. Spacing scale 4 / 6 / 8 / 12 / 14 / 22. Radius: 0 everywhere — the world is ruled,
-not rounded.
-
-## Stack
-
-The interface is built on libraries, not hand-rolled CSS. This replaced ~2,500
-lines of bespoke stylesheet, DIY dropdown/modal/picker and hand-drawn SVG, which
-is what made the first build read as amateur however carefully it was tuned.
-
-- **Tailwind v4** for all styling. The palette below lives in `@theme inline`, so
-  every primitive inherits it without per-component overrides.
-- **shadcn/ui on Base UI** for primitives — Dialog, Popover, Command,
-  DropdownMenu, Select, Tabs, Table, Tooltip, ScrollArea. These own focus traps,
-  portalling and keyboard semantics. Base UI composes via a `render` prop, not
-  Radix's `asChild`.
-- **TanStack Table** (its `legacy` entry point) for the sortable reserve grid.
-- **ECharts 6** for the graph. Real tooltip engine, animation, and
-  adjacency focus, none of which a hand-drawn SVG was going to match.
-- **Lucide** for icons, at `size-[18px]`, stroke 1.5.
-
-Use the primitives. A raw `<div>` standing in for a Popover, or a bespoke
-stylesheet block where a token exists, is a regression.
-
-## The graph
-
-The hub and its spokes as an ECharts network graph — the canonical visual for
-flow between entities.
-
-- **Nodes are chains.** Size is the money-market liquidity that chain can reach,
-  summed over the assets it supports; opacity tracks the same value so the
-  ranking reads without hovering. Sonic is the hub, drawn larger with the accent
-  ring.
-- **Edges are live cross-chain intents**, aggregated per chain pair and weighted
-  by count.
-- **Hub-local (Sonic→Sonic) intents** are the bulk of the orderbook and are
-  reported as a count rather than drawn, since a self-loop carries no direction.
-- **Hovering a chain focuses its own flows** and blurs the rest — ECharts
-  adjacency focus, free with the library.
-
-Earlier passes drew this by hand: first as concentric rings with per-asset bars
-(103 marks encoding the same dozen protocol-wide numbers, in a radially
-symmetric starburst that said nothing), then as chain sectors with one wedge
-each. Both were legible only after being explained, which is the tell.
+A large tabular numeral with a 3px composition bar beneath it (`Figure` in
+`components/common/States.tsx`). The first segment carries the accent. Used for net worth
+(wallet vs supplied), money-market utilisation, and the landing-page live figures.
 
 ## Motion
 
-One authored moment: **the event bloom**, built with anime.js v4 timelines — the core
-scales in, rings resolve outward on a stagger, tracks draw from the beamline, calorimeter
-bars extend, labels fade up. Everything animates *from an already-visible default*; an
-interrupted or failed animation must never leave the diagram blank.
-
-The tape's crawl is the second motion, and it is the tape's native behaviour, not
-decoration. Value changes flash their own semantic colour for 620ms. `outExpo` throughout;
-140ms for hovers, 260ms for panels. Under `prefers-reduced-motion` the bloom is skipped
-entirely, the crawl does not start, and all transitions collapse to instant.
+One authored moment: the route diagram (`RouteDiagram`). When a quote lands, the two wires
+fill left to right in cherry (500ms, `cubic-bezier(0.16,1,0.3,1)`, second wire delayed
+300ms) and the hub square lights. Everything else is a colour transition. `prefers-reduced-motion`
+collapses all of it.
 
 ## Components
 
-- **Buttons** — shadcn `Button`. Primary is the accent fill with vacuum ink. The
-  disabled state is explicitly re-styled to `bg-secondary`: a 50%-opacity yellow
-  on a dark ground reads as muddy olive, not as unavailable. A disabled button
-  never carries a "connect wallet" label; that prompt is a `Note` beneath it.
-- **Readouts** — label, dotted leader, right-aligned tabular value (`Readout`).
-- **Tables** — shadcn `Table`, `label-micro` heads, `fig` cells, tight `px-2`
-  gutters so five columns fit the 400px rail.
-- **Badges** — outline plus semantic text, never a solid fill.
-- **Micro-labels** — the `.label-micro` component class: 10px mono, uppercase,
-  0.1em tracking. **Figures** — the `.fig` class, mono with tabular numerals.
+- Top bar: wordmark, four plain-text tabs with a 1px underline, oracle age, Connect.
+  On mobile the tabs move to a fixed bottom bar.
+- Ticket: Market/Limit tabs, Pay and Receive at 28px mono, route diagram, terms list, a
+  single full-width cherry action whose label states the exact blocker when disabled.
+- Stock board: one row per underlying, one chain chip per listing; selected chip is cherry.
+- Tables: hairline rows, right-aligned mono figures, utilisation as a 3px bar.
+- States: `Skel` pulses on `--z3`; `ErrorLine` is a 2px down-coloured rule with Retry;
+  `EmptyState` is a title and one sentence, left-aligned.
+- Cancelled orders stay listed, struck through and stamped CANCELLED.
 
-## Never
+## Interaction details
 
-Stat-card grids, centred swap cards, glassmorphism, glow halos, gradient text, rounded
-cards, coloured left-border callouts, scanlines or CRT costume, purple/teal DeFi
-gradients, emoji or unicode standing in for icons, a disabled button as a call to action.
+Text selection is cherry at 45%. Caret is cherry. Focus is a 1px `--z9` outline offset 2px.
+Scrollbars use `--z5` on transparent.

@@ -1,0 +1,201 @@
+---
+title: "VibeCode Saga: SODAX Terminal: every chain, every stock, one terminal"
+sidebarTitle: "SODAX Terminal"
+icon: terminal
+description: "I rebuilt SODAX Terminal on the SODAX HTTP API and wallet-sdk-react 2.4.0. Every network the API lists is connectable, every tokenized stock shows up on the ticket, and swaps, limit orders and vault deposits all run through one intent machine."
+---
+
+> SODAX Terminal is a cross-chain trading terminal: market and limit orders between 28 networks, every tokenized stock on every chain it trades on, Leverage Yield vaults, lending and SODA staking. This version is rebuilt on the SODAX HTTP API and `@sodax/wallet-sdk-react` 2.4.0, with a new identity to match.
+
+<iframe
+  className="w-full aspect-video rounded-xl"
+  src="https://www.youtube.com/embed/4zPWCLk4Lw4"
+  title="SODAX Terminal demo video"
+  frameBorder="0"
+  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+  referrerPolicy="strict-origin-when-cross-origin"
+  allowFullScreen
+></iframe>
+
+## What it is
+
+[SODAX Terminal](https://sodax-terminal.vercel.app) is where I trade across SODAX. The landing page shows live figures; the terminal itself lives at [/app](https://sodax-terminal.vercel.app/app) and has four desks:
+
+- **Trade**: oracle candles on the left, an order ticket on the right. Market or limit, any token on any network to any other. Under the chart sits the stock board: every tokenized stock the API serves, one row per name, one chip per chain it trades on.
+- **Earn**: Leverage Yield vaults (looped weETH, wstETH, JitoSOL and sUSDS in one deposit), the money market with supply, withdraw, borrow and repay, and SODA staking.
+- **Portfolio**: per network, your wallet balances, your money-market position, every intent you have sent with a cancel button on the open ones, and the orders this browser is still tracking.
+- **Markets**: supplied and borrowed totals, the open order book grouped by route, solver fills and reserve rates.
+
+The first version ran on the SDK's React hooks and only connected EVM and Solana. This one is rebuilt on the HTTP API. Fourteen wallet families are connectable, all 248 stock listings (50 names across 7 networks) are on the board, and nothing about networks or tokens is hard-coded.
+
+The terminal never holds funds. Every order is an intent: you sign once on the chain you pay from, it settles through the Sonic hub, and it is filled by solvers.
+
+## The design idea: a financial report that trades
+
+Most DeFi apps look like one of two things, a neon dashboard of stat cards or a swap card floating in the middle of the screen. I wanted SODAX Terminal to read like a Swiss annual report: press-black page, strict grid, hairline rules, big tabular numbers and exactly one accent colour, a SODAX cherry.
+
+Two moves carry it:
+
+- **The proportional figure.** Every headline number sits on a 3px bar that shows what it is made of. Net worth splits into wallet and supplied. The money market splits into borrowed and idle. You read the number and its composition in one glance.
+- **The route.** Every SODAX trade goes source chain, Sonic hub, destination chain. The ticket draws that path, and when a quote lands the wires fill left to right in cherry. It is the only animation in the product, so it means something when it moves.
+
+The colour rules are strict too. Neutrals come from one eleven-step warm ramp. Up, down and caution each get one hue and keep it everywhere. Cancelled orders stay in the list, struck through, rather than vanishing.
+
+## How it is built
+
+### 1. One proxy, one key, server-side
+
+The browser never sees the API key. Every SODAX call goes to a same-origin route that only forwards the endpoints the terminal uses, rate-limits per IP, and adds the key and the partner fee on the way out:
+
+```ts
+// app/api/sodax/[...path]/route.ts
+const POST_RULES = new Set([
+  'swaps/quote',
+  'swaps/allowance/check',
+  'swaps/approve',
+  'swaps/intents',
+  'swaps/limit-orders',
+  'swaps/submit-tx',
+  'swaps/intents/cancel',
+  'swaps/intents/status',
+  'leverage-yield/quote/deposit',
+  'leverage-yield/allowance/check',
+  'leverage-yield/approve',
+  'leverage-yield/intents/deposit',
+  'leverage-yield/submit-tx',
+  'leverage-yield/intents/cancel',
+]);
+
+// The browser never chooses the fee or a hook.
+delete b.partnerFee;
+delete b.hook;
+if (FEE_BEARING.has(path) && PARTNER_FEE) b.partnerFee = PARTNER_FEE;
+```
+
+The partner fee is a per-request object on the API, not a global setting. Injecting it in the proxy means the quote a user sees and the intent they sign always price the same fee. Mine is 15 bps, paid to an address on Sonic.
+
+### 2. Networks and tokens come from the API
+
+One server route stitches three API reads into the registry the whole app uses: `/swaps/tokens` for every token, `/be/config/spoke/all-chains-configs` for names, families and EVM chain ids, and `/be/config/relay/chain-id-map` so intents and the order book can be mapped back to chains.
+
+Stocks are not a list I maintain. The token API marks them:
+
+```ts
+// lib/data.ts
+/** Every RWA token the API serves (isRwa), grouped by underlying, across every chain. */
+export function groupStocks(reg: RegistryIndex | undefined): StockGroup[] {
+  if (!reg) return [];
+  const groups = new Map<string, StockGroup>();
+  for (const t of reg.tokens) {
+    if (!t.isRwa) continue;
+    const ticker = stockTicker(t); // TSLAx on Solana and TSLA on Robinhood Chain share a row
+    const g = groups.get(ticker) ?? { ticker, name: '', tokens: [] };
+    g.tokens.push(t);
+    // (issuer-name cleanup trimmed)
+    groups.set(ticker, g);
+  }
+  return [...groups.values()].sort((a, b) => b.tokens.length - a.tokens.length || a.ticker.localeCompare(b.ticker));
+}
+```
+
+When SODAX lists a new stock or a new network, it appears on the next revalidation without a deploy.
+
+### 3. Swaps, limit orders and vault deposits share one machine
+
+Every write follows the same five steps over HTTP: check allowance, approve if short, build, sign on the source chain, hand the hash back with `submit-tx`. Only the build endpoint changes:
+
+```ts
+// lib/intents.ts
+const ROUTES: Record<IntentKind, { prefix: string; build: string }> = {
+  swap: { prefix: 'swaps', build: 'swaps/intents' },
+  limit: { prefix: 'swaps', build: 'swaps/limit-orders' },
+  vault: { prefix: 'leverage-yield', build: 'leverage-yield/intents/deposit' },
+};
+```
+
+The hand-off is idempotent on the transaction hash, so I save the order to local storage before sending it. If the tab closes between signing and `submit-tx`, Portfolio resends it next time.
+
+```ts
+await apiRetry(`${r.prefix}/submit-tx`, {
+  method: 'POST',
+  body: {
+    txHash,
+    srcChainKey: a.srcChainKey,
+    walletAddress: a.srcAddress, // the source signer
+    intent: created.intent,
+    relayData: created.relayData.payload, // the hex string, not the object
+    ...(a.kind === 'vault' ? { operation: 'deposit' } : {}),
+  },
+});
+```
+
+Status comes from `submit-tx/status`, which wraps its answer in `{ success, data }`. A limit order that reaches `posted_execution` is shown as resting on the book; a market order at the same step is being filled.
+
+### 4. Every wallet family, one signer
+
+`@sodax/wallet-sdk-react` 2.4.0 mounts every family from one config. An empty slot means "on, with defaults". TON needs a manifest URL, so the config is built in the browser after mount:
+
+```tsx
+// app/providers.tsx
+function buildWalletConfig(): SodaxWalletConfig {
+  return {
+    EVM: { ssr: true, reconnectOnMount: true, ...(WC ? { walletConnect: { projectId: WC } } : {}) },
+    SOLANA: SOLANA_RPC ? { chains: { [ChainKeys.SOLANA_MAINNET]: { rpcUrl: SOLANA_RPC } } } : {},
+    SUI: {},
+    STELLAR: {},
+    ICON: {},
+    INJECTIVE: {},
+    BITCOIN: {},
+    NEAR: {},
+    STACKS: {},
+    TRON: {},
+    XRP: {},
+    TON: { manifestUrl: `${window.location.origin}/tonconnect-manifest.json` },
+    ZCASH: {},
+    CARDANO: {},
+  };
+}
+```
+
+The API returns an unsigned transaction for the source chain. One function signs and broadcasts it with whichever provider matches, and waits for it to land:
+
+```ts
+// lib/signer.ts
+case 'EVM': {
+  if (opts.evmChainId) {
+    const current = getChainId ? await getChainId() : undefined;
+    if (current !== opts.evmChainId && switchChain) await switchChain(opts.evmChainId);
+  }
+  const hash = await send({ from: String(tx.from), to: String(tx.to), value: big(tx.value), data: String(tx.data ?? '0x') });
+  const receipt = await wait(hash);
+  if (receipt?.status && receipt.status !== 'success') throw new SignerError(`Transaction ${hash} reverted.`);
+  return hash;
+}
+```
+
+`value` arrives as a decimal string over JSON, and the providers want a bigint, so `big()` converts it. EVM, Solana, Sui, Stellar, ICON, Injective, NEAR, Stacks, Tron and XRP all sign from the ticket. Bitcoin, TON, Zcash and Cardano connect and can receive.
+
+### 5. The one place the SDK stays
+
+Money-market writes and SODA staking have no HTTP endpoints yet, so those use `@sodax/sdk` 2.4.0, loaded on demand so the trade screen never pays for it. Reserve data, positions and the order book still come from the API. The SDK also derives the hub wallet that your positions and intent history are stored under.
+
+## Tips for builders
+
+- `quoteType` only accepts `exact_input`. Amounts are decimal strings in the token's smallest unit.
+- In `submit-tx`, `relayData` is the `payload` string, and `walletAddress` is the source signer, not the recipient.
+- Set the partner fee per request, and set it on quote and build together, or the two will disagree.
+- Intents and the order book use relay chain ids. Map them with `/be/config/relay/chain-id-map` rather than a table.
+- Price money-market reserves by reserve address against `/be/oracle/latest`. Matching by symbol misprices reserves that share a ticker.
+- Keep a `?showcase=1` mode. Mine runs the ticket's phases on a timer and shows sample positions, so I can record demos without signing anything.
+
+## Stack
+
+Next.js 16, React 19, TypeScript, the SODAX HTTP API (`/v1/swaps`, `/v1/leverage-yield`, `/v1/be`), `@sodax/wallet-sdk-react` 2.4.0, `@sodax/sdk` 2.4.0 for lending and staking writes, TanStack Query, Tailwind v4 with shadcn/ui on Base UI, ECharts 6 for candles. Deployed on Vercel. Built with Claude Code.
+
+## Try it
+
+Live: [sodax-terminal.vercel.app](https://sodax-terminal.vercel.app)
+
+Repo: [github.com/hazy2go/sodax-terminal](https://github.com/hazy2go/sodax-terminal)
+
+To run it locally, `npm install`, copy `.env.example` to `.env.local`, add your SODAX API key and a partner fee address, then `npm run dev`.
